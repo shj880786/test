@@ -1,0 +1,71 @@
+const SPREADSHEET_ID = '1_VBRhcyEXFDFniiaEFF8SM3BXtByrGnFu3nwPsAnTz8';
+const SHEET_NAME = '報名單';
+
+// 處理前端送來的報名資料 (寫入)
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+
+  try {
+    var doc = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sheet = doc.getSheetByName(SHEET_NAME);
+    
+    if (!sheet) {
+      sheet = doc.insertSheet(SHEET_NAME);
+    }
+
+    // 如果是新表，建立表頭
+    if (sheet.getLastRow() === 0) {
+      var headers = ['時間戳記', '姓名', '人事號', '單位/科別', 'Email', '分機', '手機', '職稱', '台語程度', '參加動機', '備註/其他', '出席確認'];
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+
+    var params = e.parameter;
+    var rowData = [
+      new Date(),
+      params.name || '',
+      params.employeeId || '',
+      params.dept || '',
+      params.email || '',
+      params.phoneExt || '',
+      params.phoneMobile || '',
+      params.finalJobTitle || '',
+      params.level || '',
+      params.finalMotivation || '',
+      params.otherNotes || '',
+      params.attendance || '否'
+    ];
+
+    sheet.appendRow(rowData);
+    return ContentService.createTextOutput(JSON.stringify({ 'result': 'success' })).setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({ 'result': 'error', 'error': error.toString() })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 處理儀表板的資料請求 (讀取)
+function doGet(e) {
+  var doc = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sheet = doc.getSheetByName(SHEET_NAME);
+  
+  // 取得所有資料
+  var data = sheet.getDataRange().getValues();
+  
+  // 轉換成 JSON 物件陣列 (第一列是標題)
+  var headers = data[0];
+  var jsonData = [];
+  
+  for (var i = 1; i < data.length; i++) {
+    var row = {};
+    for (var j = 0; j < headers.length; j++) {
+      row[headers[j]] = data[i][j];
+    }
+    jsonData.push(row);
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify(jsonData))
+    .setMimeType(ContentService.MimeType.JSON);
+}
